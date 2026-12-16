@@ -47,15 +47,17 @@ pipeline {
 					dir("analysis-core"){
 						def analysisBinName = "analysis_v${releaseVersion}.bin"
 						
-						withCredentials([usernamePassword(credentialsId: 'neo4jUsernamePassword', passwordVariable: 'pass', usernameVariable: 'user')]){
+						withCredentials([usernamePassword(credentialsId: 'neo4jUsernamePassword', passwordVariable: 'neo4jPass', usernameVariable: 'neo4jUser')]){
 							sh "mkdir -p output && rm -rf output/*"
+							// The credentials go in as env vars and are expanded once, quoted, inside the container:
+							// interpolating them into the command lets a shell re-parse the password.
 							sh """
-                               CMD="docker run \\
+                               docker run \\
                                       -v \$(pwd)/output:/output \\
+                                      -e neo4jUser -e neo4jPass \\
                                       --net=host \\
                                       --name ${CONT_NAME_ANALYSIS_CORE} ${ECR_URL_ANALYSIS_CORE}:latest \\
-                                      /bin/bash -c \\"java -jar target/analysis-core-exec.jar --user $user --password '\$pass' --output /output/${analysisBinName} --verbose\\""
-									eval "\$CMD"
+                                      /bin/bash -c 'java -jar target/analysis-core-exec.jar --user "\$neo4jUser" --password "\$neo4jPass" --output /output/${analysisBinName} --verbose'
                                """
 						}
 
